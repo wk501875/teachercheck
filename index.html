@@ -1053,13 +1053,13 @@ function buildDemoDB() {
   // 중고등부 학생 특이사항 (가짜 학생만)
   const stamp = new Date(now.getTime() - 86400000).toISOString();
   db.notes = { [YEAR]: [
-    { student_id: 'ds_1', class_name: '중등형제 1반', archived: false, version: 1, updated_at: stamp, updated_by: '장시우',
+    { student_id: 'ds_1', class_name: '고등형제 1학년', archived: false, version: 1, updated_at: stamp, updated_by: '장시우',
       data: { owner_id: 'd_1', owner_name: '장시우', name: '가나다', teacher: '장시우t, 한주원t', salvation: '예', family: '부모님과 함께', sunday: '100%', saturday: '70%', attitude: '상', personality: '외향적',
         memo: '- 밝고 친구들과 잘 어울림\n- 운동을 좋아해서 토요교제 출석이 들쭉날쭉함\n- 칭찬해주면 더 열심히 하는 편' } },
-    { student_id: 'ds_2', class_name: '중등형제 1반', archived: false, version: 1, updated_at: stamp, updated_by: '장시우',
+    { student_id: 'ds_2', class_name: '고등형제 1학년', archived: false, version: 1, updated_at: stamp, updated_by: '장시우',
       data: { owner_id: 'd_1', owner_name: '장시우', name: '라마바', teacher: '장시우t, 한주원t', salvation: '아니오', family: '어머니', sunday: '50%', saturday: '30%', attitude: '중', personality: '내성적',
         memo: '- 올해 이사 와서 아직 적응 중\n- 먼저 말을 걸어주면 잘 대답함\n- 기도하며 기다려주는 것이 필요해 보임' } },
-    { student_id: 'ds_3', class_name: '고등자매 2반', archived: false, version: 1, updated_at: stamp, updated_by: '임하은',
+    { student_id: 'ds_3', class_name: '고등자매 1-2반', archived: false, version: 1, updated_at: stamp, updated_by: '임하은',
       data: { owner_id: 'd_2', owner_name: '임하은', name: '사아자', teacher: '임하은t', salvation: '예', family: '혼자', sunday: '70%', saturday: '50%', attitude: '상', personality: '보통',
         memo: '- 혼자 교회에 나옴, 가족 전도에 마음이 있음\n- 책임감이 강하고 맡은 일을 잘 해냄' } },
   ], [PAST_YEAR]: [] };
@@ -2432,12 +2432,20 @@ document.getElementById('login-screen').classList.remove('hidden');
  * 학생 한 명 = 서버 student_notes 한 행. 민감한 정보라서 브라우저(localStorage)에는 저장하지 않음.
  * 중고등부 선생님·관리자 모두 보고 고칠 수 있음. 지난해는 조회만. 삭제 대신 "숨기기".
  */
-const NOTE_CLASSES = [
-  '중등형제 1반','중등형제 2반','중등형제 3반',
-  '중등자매 1반','중등자매 2반','중등자매 3반',
-  '고등형제 1반','고등형제 2반','고등형제 3반',
-  '고등자매 1반','고등자매 2반','고등자매 3반','고등자매 4반',
-];
+// 2027년 분반 (고등부만, 이 순서대로 목록·엑셀 정렬). 반을 고르면 담당 선생님이 분반교사 칸에 자동으로 들어감
+const NOTE_CLASS_TEACHERS = {
+  '고등형제 1학년': '이준원', '고등형제 2학년': '정준영', '고등형제 3-1반': '윤지훈', '고등형제 3-2반': '류정완',
+  '고등자매 1-1반': '강규빈', '고등자매 1-2반': '이수아', '고등자매 2-1반': '유호연', '고등자매 2-2반': '양하영',
+  '고등자매 3학년': '최은선',
+};
+const NOTE_CLASSES = Object.keys(NOTE_CLASS_TEACHERS);
+// 분반교사 자동 입력값 (데모에서는 가짜 이름)
+function noteClassTeacher(cls) {
+  const i = NOTE_CLASSES.indexOf(cls);
+  if (i === -1) return '';
+  const name = DEMO ? DEMO_NAMES.senior[i % DEMO_NAMES.senior.length] : NOTE_CLASS_TEACHERS[cls];
+  return name ? name + 't' : '';
+}
 const NOTE_PERCENT = ['10%','30%','50%','70%','100%'];
 const NOTE_QUESTIONS = [
   { key: 'salvation',   label: '1. 구원여부',                         short: '구원',     options: ['예','아니오'] },
@@ -2718,6 +2726,14 @@ function fillNoteForm(note) {
   if (note && note.class_name && !classes.includes(note.class_name)) classes.push(note.class_name);
   classSel.innerHTML = '<option value="">분반 선택</option>' + classes.map(c => `<option>${esc(c)}</option>`).join('');
   classSel.value = (note && note.class_name) || '';
+  // 분반을 고르면 분반교사 자동 입력 (비어 있거나 이전 자동값 그대로일 때만 바꿈 → 직접 고친 내용은 지키기)
+  classSel.onchange = () => {
+    const t = document.getElementById('note-teacher');
+    const prevAuto = noteClassTeacher(classSel.dataset.prev || '');
+    if (!t.value.trim() || t.value === prevAuto) t.value = noteClassTeacher(classSel.value);
+    classSel.dataset.prev = classSel.value;
+  };
+  classSel.dataset.prev = classSel.value;
   document.getElementById('note-questions').innerHTML = NOTE_QUESTIONS.map(q => `
     <div class="note-q" data-q="${q.key}">
       <div class="field-label">${esc(q.label)}</div>
